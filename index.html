@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>MiMúsica — Reproductor local</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0c">
+
+<!-- iOS: soporte de instalación en pantalla de inicio -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MiMúsica">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="#06110c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="brand-name">MiMúsica</div>
+    </div>
+
+    <nav class="nav-group" id="main-nav">
+      <button class="nav-item active" data-view="library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v18l7-4 7 4V3H4Z"/></svg>
+        <span>Biblioteca</span>
+      </button>
+      <button class="nav-item" data-view="playlists">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+        <span>Playlists</span>
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        <span>Configuración</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-section-title">
+      <span>Tus playlists</span>
+      <button class="icon-btn-sm" id="btn-new-playlist-sidebar" title="Nueva playlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="playlist-list" id="sidebar-playlist-list"></div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+    <div class="topbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="search-input" placeholder="Buscar en tu biblioteca">
+      </div>
+      <div class="header-actions">
+        <input type="file" id="file-input" accept="audio/*,.mp3,.wav,.flac" multiple webkitdirectory hidden>
+        <input type="file" id="file-input-fallback" accept="audio/*,.mp3,.wav,.flac" multiple hidden>
+        <button class="btn btn-ghost" id="btn-add-files-fallback">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6"/></svg>
+          Añadir archivos
+        </button>
+        <button class="btn btn-accent" id="btn-add-folder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></svg>
+          Añadir carpeta
+        </button>
+        <span class="import-progress" id="import-progress"></span>
+      </div>
+    </div>
+
+    <!-- Vista: Biblioteca -->
+    <section class="view active" id="view-library">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Biblioteca</div>
+          <div class="view-subtitle" id="library-subtitle">0 canciones</div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-accent" id="btn-play-all">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>
+            Reproducir todo
+          </button>
+          <button class="btn btn-ghost" id="btn-shuffle-all">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 4 3 3-3 3"/><path d="M2 7h3.5c2 0 3.7 1 4.8 2.7M2 17h3.5c2 0 3.7-1 4.8-2.7M18 20l3-3-3-3"/><path d="M21 7h-3.5c-1.4 0-2.7.6-3.7 1.6M21 17h-3.5c-1.4 0-2.7-.6-3.7-1.6"/></svg>
+            Aleatorio
+          </button>
+        </div>
+      </div>
+
+      <div id="library-empty" class="empty-state">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+        <h3>Tu biblioteca está vacía</h3>
+        <p>Añade una carpeta o archivos MP3, WAV o FLAC desde tu dispositivo para empezar a escuchar.</p>
+        <button class="btn btn-accent" id="btn-empty-add">Añadir música</button>
+      </div>
+
+      <div id="library-table" style="display:none;">
+        <div class="table-head">
+          <span>#</span>
+          <span>Título</span>
+          <span>Álbum</span>
+          <span style="text-align:right;">Duración</span>
+        </div>
+        <div id="library-rows"></div>
+      </div>
+    </section>
+
+    <!-- Vista: Playlists -->
+    <section class="view" id="view-playlists">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Playlists</div>
+          <div class="view-subtitle">Tus colecciones personalizadas</div>
+        </div>
+        <button class="btn btn-accent" id="btn-new-playlist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva playlist
+        </button>
+      </div>
+
+      <div id="playlists-empty" class="empty-state">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+        <h3>Aún no tienes playlists</h3>
+        <p>Crea tu primera playlist para organizar tus canciones favoritas.</p>
+        <button class="btn btn-accent" id="btn-empty-new-playlist">Crear playlist</button>
+      </div>
+
+      <div class="card-grid" id="playlists-grid"></div>
+    </section>
+
+    <!-- Vista: Detalle de playlist -->
+    <section class="view" id="view-playlist-detail">
+      <div class="view-header">
+        <div>
+          <div class="view-title" id="pl-detail-name">Playlist</div>
+          <div class="view-subtitle" id="pl-detail-count">0 canciones</div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-accent" id="btn-pl-play">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>
+            Reproducir
+          </button>
+          <button class="btn btn-ghost" id="btn-pl-rename">Renombrar</button>
+          <button class="btn btn-ghost" id="btn-pl-delete">Eliminar</button>
+          <button class="btn btn-ghost" id="btn-pl-back">← Volver</button>
+        </div>
+      </div>
+      <div id="pl-detail-empty" class="empty-state">
+        <h3>Esta playlist no tiene canciones</h3>
+        <p>Ve a tu biblioteca y añade canciones desde el menú de cada pista.</p>
+      </div>
+      <div id="pl-detail-table" style="display:none;">
+        <div class="table-head">
+          <span>#</span><span>Título</span><span>Álbum</span><span style="text-align:right;">Duración</span>
+        </div>
+        <div id="pl-detail-rows"></div>
+      </div>
+    </section>
+
+    <!-- Vista: Configuración -->
+    <section class="view" id="view-settings">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Configuración</div>
+          <div class="view-subtitle">Preferencias de la app</div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Instalación</h4>
+        <p>Instala MiMúsica en tu pantalla de inicio para usarla offline y controlarla desde la pantalla de bloqueo.</p>
+        <button class="btn btn-accent" id="btn-install-app">Instalar aplicación</button>
+        <p id="install-hint-ios" style="display:none; margin-top:12px; font-size:12.5px;">
+          En iPhone/iPad: toca el botón <strong>Compartir</strong> en Safari y elige <strong>"Añadir a pantalla de inicio"</strong>.
+        </p>
+      </div>
+
+      <div class="settings-section">
+        <h4>Biblioteca</h4>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">Canciones almacenadas localmente</div>
+            <div class="settings-row-desc" id="settings-track-count">0 canciones</div>
+          </div>
+          <button class="btn btn-ghost" id="btn-clear-library">Vaciar biblioteca</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Reproducción</h4>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">Reanudar cola al reiniciar</div>
+            <div class="settings-row-desc">Guarda tu posición de reproducción entre sesiones</div>
+          </div>
+          <button class="toggle on" id="toggle-resume"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">Repetir cola</div>
+            <div class="settings-row-desc">Vuelve a empezar al terminar la última canción</div>
+          </div>
+          <button class="toggle" id="toggle-repeat-settings"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= PLAYER BAR ================= -->
+  <footer class="player-bar">
+    <div class="now-playing">
+      <img class="np-cover" id="np-cover" src="" alt="">
+      <div class="np-info">
+        <div class="np-title" id="np-title">Ninguna canción</div>
+        <div class="np-artist" id="np-artist">—</div>
+      </div>
+      <button class="np-like" id="btn-like" title="Añadir a playlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+      </button>
+    </div>
+
+    <div class="player-center">
+      <div class="transport-controls">
+        <button class="ctrl-btn" id="btn-shuffle" title="Aleatorio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 4 3 3-3 3"/><path d="M2 7h3.5c2 0 3.7 1 4.8 2.7M2 17h3.5c2 0 3.7-1 4.8-2.7M18 20l3-3-3-3"/><path d="M21 7h-3.5c-1.4 0-2.7.6-3.7 1.6M21 17h-3.5c-1.4 0-2.7-.6-3.7-1.6"/></svg>
+        </button>
+        <button class="ctrl-btn" id="btn-prev" title="Anterior">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 10.5 6V6z"/></svg>
+        </button>
+        <button class="play-btn" id="btn-play" title="Reproducir">
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        </button>
+        <button class="ctrl-btn" id="btn-next" title="Siguiente">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4.5 6 15 12 4.5 18z"/></svg>
+        </button>
+        <button class="ctrl-btn" id="btn-repeat" title="Repetir">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+      </div>
+      <div class="progress-row">
+        <span class="time-label start" id="time-current">0:00</span>
+        <input type="range" class="seek-slider" id="seek-slider" min="0" max="100" value="0" step="0.1">
+        <span class="time-label end" id="time-duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="player-right">
+      <div class="volume-group">
+        <svg id="icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <input type="range" class="volume-slider" id="volume-slider" min="0" max="1" value="1" step="0.01">
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- Modal genérico: nueva playlist / renombrar / añadir a playlist -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3 id="modal-title">Nueva playlist</h3>
+    <input type="text" id="modal-input" placeholder="Nombre de la playlist">
+    <div id="modal-playlist-picker" style="display:none; max-height:220px; overflow-y:auto; margin-top:12px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel">Cancelar</button>
+      <button class="btn btn-accent" id="modal-confirm">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<!-- jsmediatags: lectura de etiquetas ID3 (título, artista, portada embebida) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+
+<script src="js/db.js"></script>
+<script src="js/library.js"></script>
+<script src="js/player.js"></script>
+<script src="js/playlists.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
