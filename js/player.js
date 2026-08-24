@@ -83,9 +83,21 @@ const Player = {
   _loadCurrent(autoplay) {
     const track = this.queue[this.currentIndex];
     if (!track) return;
-    if (this._currentUrl) URL.revokeObjectURL(this._currentUrl);
-    this._currentUrl = URL.createObjectURL(track.blob);
-    this.audio.src = this._currentUrl;
+    if (this._currentUrl) {
+      URL.revokeObjectURL(this._currentUrl);
+      this._currentUrl = null;
+    }
+    if (track.blob) {
+      // Pista disponible localmente (importada u ofrecida en este dispositivo).
+      this._currentUrl = URL.createObjectURL(track.blob);
+      this.audio.src = this._currentUrl;
+    } else if (track.remoteAudioURL) {
+      // Pista sincronizada desde otro dispositivo: se transmite directamente
+      // desde Supabase Storage (soporta seek/streaming por HTTP range).
+      this.audio.src = track.remoteAudioURL;
+    } else {
+      return;
+    }
     if (autoplay) {
       this.audio.play().catch(() => {});
     }

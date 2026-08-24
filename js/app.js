@@ -53,6 +53,7 @@ function filteredTracks() {
 function trackRowHTML(track, index) {
   const cover = track.cover || DEFAULT_COVER;
   const isPlaying = Player.getCurrentTrack() && Player.getCurrentTrack().id === track.id;
+  const cloudBadge = track.synced ? '<span class="cloud-badge" title="Sincronizada en la nube"></span>' : '';
   return `
     <div class="track-row ${isPlaying ? 'playing' : ''}" data-id="${track.id}">
       <div class="track-idx">
@@ -62,7 +63,7 @@ function trackRowHTML(track, index) {
       <div class="track-main">
         <img class="track-cover" src="${cover}" alt="">
         <div class="track-titles">
-          <div class="track-title">${escapeHTML(track.title)}</div>
+          <div class="track-title">${escapeHTML(track.title)}${cloudBadge}</div>
           <div class="track-artist">${escapeHTML(track.artist)}</div>
         </div>
       </div>
@@ -450,6 +451,145 @@ function bindNavEvents() {
   });
 }
 
+/* ---------------- Autenticación / sincronización en la nube ---------------- */
+
+let authMode = 'signin'; // 'signin' | 'signup'
+
+function bindAuthEvents() {
+  const emailInput = $('#auth-email');
+  const passInput = $('#auth-password');
+  const errorBox = $('#auth-error');
+  const submitBtn = $('#auth-submit');
+  const toggleBtn = $('#auth-toggle-btn');
+  const toggleText = $('#auth-toggle-text');
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    if (mode === 'signup') {
+      $('#auth-title').textContent = 'Crea tu cuenta';
+      submitBtn.textContent = 'Crear cuenta';
+      toggleText.textContent = '¿Ya tienes cuenta?';
+      toggleBtn.textContent = 'Iniciar sesión';
+    } else {
+      $('#auth-title').textContent = 'Inicia sesión';
+      submitBtn.textContent = 'Iniciar sesión';
+      toggleText.textContent = '¿No tienes cuenta?';
+      toggleBtn.textContent = 'Crear cuenta';
+    }
+    errorBox.style.display = 'none';
+  }
+
+  toggleBtn.addEventListener('click', () => setAuthMode(authMode === 'signin' ? 'signup' : 'signin'));
+
+  async function submitAuth() {
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    errorBox.style.display = 'none';
+
+    if (!email || !password) {
+      errorBox.textContent = 'Introduce correo y contraseña.';
+      errorBox.style.display = 'block';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    const originalLabel = submitBtn.textContent;
+    submitBtn.textContent = 'Un momento…';
+
+    try {
+      if (authMode === 'signup') {
+        await CloudSync.signUp(email, password);
+      } else {
+        await CloudSync.signIn(email, password);
+      }
+      // onAuthChange se encarga de ocultar la pantalla y sincronizar.
+    } catch (e) {
+      errorBox.textContent = translateAuthError(e);
+      errorBox.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalLabel;
+    }
+  }
+
+  submitBtn.addEventListener('click', submitAuth);
+  passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAuth(); });
+
+  $('#auth-skip').addEventListener('click', () => {
+    $('#auth-screen').style.display = 'none';
+    showApp();
+  });
+}
+
+function translateAuthError(e) {
+  const code = e && e.code;
+  const map = {
+    'auth/invalid-email': 'El correo electrónico no es válido.',
+    'auth/user-not-found': 'No existe ninguna cuenta con ese correo.',
+    'auth/wrong-password': 'Contraseña incorrecta.',
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+    'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Prueba a iniciar sesión.',
+    'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+    'auth/network-request-failed': 'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.'
+  };
+  return map[code] || 'No se pudo completar la operación. Inténtalo de nuevo.';
+}
+
+function updateAccountUI(user) {
+  const emailEl = $('#account-email');
+  const statusEl = $('#account-status');
+  const actionBtn = $('#btn-account-action');
+
+  if (user) {
+    emailEl.textContent = user.email;
+    statusEl.textContent = 'Sincronizando tu biblioteca y playlists en todos tus dispositivos.';
+    actionBtn.textContent = 'Cerrar sesión';
+  } else {
+    emailEl.textContent = 'Sin sesión iniciada';
+    statusEl.textContent = 'Tu música solo se guarda en este dispositivo.';
+    actionBtn.textContent = 'Iniciar sesión';
+  }
+}
+
+function bindAccountSettingsEvents() {
+  $('#btn-account-action').addEventListener('click', async () => {
+    if (CloudSync.isLoggedIn()) {
+      if (!confirm('¿Cerrar sesión? Tu música seguirá disponible en este dispositivo, pero dejará de sincronizarse.')) return;
+      await CloudSync.signOut();
+      toast('Sesión cerrada.');
+    } else {
+      $('#auth-screen').style.display = 'flex';
+    }
+  });
+}
+
+let firstAuthCheck = true;
+
+function showApp() {
+  $('#app').style.display = '';
+}
+
+async function onAuthStateResolved(user) {
+  updateAccountUI(user);
+
+  if (user) {
+    $('#auth-screen').style.display = 'none';
+    showApp();
+    if (!firstAuthCheck) {
+      // El usuario acaba de iniciar sesión en este dispositivo: trae lo que
+      // tenga guardado en la nube y refresca la interfaz.
+      toast('Sincronizando tu biblioteca…');
+      await Library.mergeRemote();
+      await Playlists.mergeRemote();
+      Library.tracks.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+      renderLibrary();
+      renderPlaylists();
+      toast('Biblioteca sincronizada.');
+    }
+  }
+  firstAuthCheck = false;
+}
+
 /* ---------------- Instalación PWA ---------------- */
 
 let deferredPrompt = null;
@@ -489,6 +629,25 @@ async function initApp() {
   bindModalEvents();
   bindNavEvents();
   bindInstallEvents();
+  bindAuthEvents();
+  bindAccountSettingsEvents();
+
+  // CloudSync necesita conocer el estado de sesión ANTES de cargar la
+  // biblioteca, para poder fusionar las pistas/playlists remotas ya en la
+  // primera carga (evita una condición de carrera con Supabase Auth).
+  if (window.CloudSync) {
+    const firstResolution = new Promise((resolve) => {
+      CloudSync.onAuthChange((user) => {
+        onAuthStateResolved(user);
+        resolve();
+      });
+    });
+    CloudSync.init();
+    await firstResolution;
+  } else {
+    $('#auth-screen').style.display = 'none';
+    showApp();
+  }
 
   await Library.init();
   await Playlists.init();

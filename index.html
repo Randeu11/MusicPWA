@@ -20,7 +20,35 @@
 </head>
 <body>
 
-<div id="app">
+<!-- ================= PANTALLA DE ACCESO ================= -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <div class="brand-mark auth-brand-mark">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="#06110c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h2 id="auth-title">Inicia sesión</h2>
+    <p class="auth-subtitle">Accede con el mismo correo en todos tus dispositivos para sincronizar tu biblioteca y playlists.</p>
+
+    <div id="auth-error" class="auth-error" style="display:none;"></div>
+
+    <label class="auth-label">Correo electrónico</label>
+    <input type="email" id="auth-email" class="auth-input" placeholder="tucorreo@ejemplo.com" autocomplete="email">
+
+    <label class="auth-label">Contraseña</label>
+    <input type="password" id="auth-password" class="auth-input" placeholder="Mínimo 6 caracteres" autocomplete="current-password">
+
+    <button class="btn btn-accent auth-submit" id="auth-submit">Iniciar sesión</button>
+
+    <p class="auth-toggle">
+      <span id="auth-toggle-text">¿No tienes cuenta?</span>
+      <button class="auth-toggle-btn" id="auth-toggle-btn">Crear cuenta</button>
+    </p>
+
+    <button class="auth-skip" id="auth-skip">Usar sin sincronizar (solo en este dispositivo)</button>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
 
   <!-- ================= SIDEBAR ================= -->
   <aside class="sidebar">
@@ -74,6 +102,7 @@
           Añadir carpeta
         </button>
         <span class="import-progress" id="import-progress"></span>
+        <span class="import-progress" id="sync-progress"></span>
       </div>
     </div>
 
@@ -172,6 +201,17 @@
         <div>
           <div class="view-title">Configuración</div>
           <div class="view-subtitle">Preferencias de la app</div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Cuenta y sincronización</h4>
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label" id="account-email">Sin sesión iniciada</div>
+            <div class="settings-row-desc" id="account-status">Tu música solo se guarda en este dispositivo.</div>
+          </div>
+          <button class="btn btn-ghost" id="btn-account-action">Iniciar sesión</button>
         </div>
       </div>
 
@@ -280,6 +320,11 @@
 
 <!-- jsmediatags: lectura de etiquetas ID3 (título, artista, portada embebida) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+
+<!-- Supabase (Auth + Postgres + Storage) para sincronizar biblioteca y playlists entre dispositivos -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-init.js"></script>
+<script src="js/cloud-sync.js"></script>
 
 <script src="js/db.js"></script>
 <script src="js/library.js"></script>

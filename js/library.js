@@ -11,8 +11,25 @@ const Library = {
 
   async init() {
     this.tracks = await DB.getAllTracks();
+    await this.mergeRemote();
     this.tracks.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     return this.tracks;
+  },
+
+  /** Trae las pistas guardadas en la nube (otros dispositivos) y las añade
+   *  a la biblioteca local si no existen ya. No descarga el audio hasta
+   *  que el usuario le da a reproducir (se transmite desde su URL remota). */
+  async mergeRemote() {
+    if (!window.CloudSync || !CloudSync.isLoggedIn()) return;
+    try {
+      const remoteTracks = await CloudSync.fetchRemoteTracks();
+      const localIds = new Set(this.tracks.map((t) => t.id));
+      remoteTracks.forEach((rt) => {
+        if (!localIds.has(rt.id)) this.tracks.push(rt);
+      });
+    } catch (e) {
+      console.warn('No se pudieron cargar las pistas de la nube:', e);
+    }
   },
 
   isSupportedFile(file) {
@@ -88,11 +105,15 @@ const Library = {
 
   /**
    * Importa una lista de archivos: lee tags + duración, guarda en IndexedDB
-   * y actualiza la cache en memoria. onProgress(current, total) reporta avance.
+   * y, si hay sesión activa, sube el audio y la portada a Supabase para que
+   * estén disponibles en el resto de tus dispositivos. onProgress(current, total)
+   * reporta avance, y onSyncProgress(current, total) el estado de subida a la nube.
    */
-  async importFiles(fileList, onProgress) {
+  async importFiles(fileList, onProgress, onSyncProgress) {
     const files = Array.from(fileList).filter((f) => this.isSupportedFile(f));
     const added = [];
+    const loggedIn = window.CloudSync && CloudSync.isLoggedIn();
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const [tags, duration] = await Promise.all([this.readTags(file), this.getAudioDuration(file)]);
@@ -104,7 +125,8 @@ const Library = {
         cover: tags.cover,
         duration,
         blob: file,
-        addedAt: Date.now()
+        addedAt: Date.now(),
+        synced: false
       };
       await DB.addTrack(track);
       this.tracks.push(track);
@@ -112,7 +134,28 @@ const Library = {
       if (onProgress) onProgress(i + 1, files.length, track);
     }
     this.tracks.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+
+    if (loggedIn) {
+      this._syncTracksToCloud(added, onSyncProgress);
+    }
     return added;
+  },
+
+  /** Sube en segundo plano las pistas recién importadas a Supabase. */
+  async _syncTracksToCloud(tracks, onSyncProgress) {
+    for (let i = 0; i < tracks.length; i++) {
+      const track = tracks[i];
+      try {
+        const { audioURL, coverURL } = await CloudSync.uploadTrack(track);
+        track.synced = true;
+        track.remoteAudioURL = audioURL;
+        if (coverURL) track.cover = coverURL;
+        await DB.addTrack(track);
+      } catch (e) {
+        console.warn('No se pudo sincronizar la pista con la nube:', track.title, e);
+      }
+      if (onSyncProgress) onSyncProgress(i + 1, tracks.length);
+    }
   },
 
   getById(id) {
@@ -120,8 +163,12 @@ const Library = {
   },
 
   async removeTrack(id) {
+    const track = this.getById(id);
     await DB.deleteTrack(id);
     this.tracks = this.tracks.filter((t) => t.id !== id);
+    if (track && track.synced && window.CloudSync && CloudSync.isLoggedIn()) {
+      CloudSync.deleteRemoteTrack(id);
+    }
   },
 
   async clearAll() {

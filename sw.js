@@ -1,11 +1,13 @@
-const CACHE_NAME = 'mimusica-shell-v1';
-const RUNTIME_CACHE = 'mimusica-runtime-v1';
+const CACHE_NAME = 'mimusica-shell-v6';
+const RUNTIME_CACHE = 'mimusica-runtime-v6';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './js/supabase-init.js',
+  './js/cloud-sync.js',
   './js/db.js',
   './js/player.js',
   './js/library.js',
