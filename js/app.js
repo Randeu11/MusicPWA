@@ -442,6 +442,28 @@ function bindNavEvents() {
     toast('Biblioteca vaciada.');
   });
 
+  $('#btn-refresh-sync').addEventListener('click', async () => {
+    if (!window.CloudSync || !CloudSync.isLoggedIn()) {
+      toast('Inicia sesión para sincronizar con la nube.');
+      return;
+    }
+    const btn = $('#btn-refresh-sync');
+    btn.style.opacity = '0.5';
+    try {
+      await Library.mergeRemote();
+      await Playlists.mergeRemote();
+      Library.tracks.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+      renderLibrary();
+      renderPlaylists();
+      toast('Biblioteca actualizada.');
+    } catch (e) {
+      toast('No se pudo actualizar desde la nube.');
+      console.error(e);
+    } finally {
+      btn.style.opacity = '1';
+    }
+  });
+
   $('#toggle-repeat-settings').addEventListener('click', (e) => {
     Player.toggleRepeat();
     e.currentTarget.classList.toggle('on', Player.isRepeat);

@@ -73,6 +73,20 @@ create policy "Users upload to own folder (covers)"
   on storage.objects for insert
   with check (bucket_id = 'music-covers' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- Políticas de lectura (SELECT): imprescindibles. Supabase Storage hace un
+-- INSERT ... RETURNING * al subir un archivo, así que sin permiso de SELECT
+-- sobre la fila recién creada, la subida entera falla con "row-level
+-- security policy" aunque el INSERT en sí esté permitido.
+drop policy if exists "Users read own files (audio)" on storage.objects;
+create policy "Users read own files (audio)"
+  on storage.objects for select
+  using (bucket_id = 'music-audio' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Users read own files (covers)" on storage.objects;
+create policy "Users read own files (covers)"
+  on storage.objects for select
+  using (bucket_id = 'music-covers' and (storage.foldername(name))[1] = auth.uid()::text);
+
 drop policy if exists "Users update own files (covers)" on storage.objects;
 create policy "Users update own files (covers)"
   on storage.objects for update

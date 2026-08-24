@@ -1,5 +1,5 @@
-const CACHE_NAME = 'mimusica-shell-v6';
-const RUNTIME_CACHE = 'mimusica-runtime-v6';
+const CACHE_NAME = 'mimusica-shell-v7';
+const RUNTIME_CACHE = 'mimusica-runtime-v7';
 
 const APP_SHELL = [
   './',
@@ -38,7 +38,15 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Estrategia: cache-first para el app shell, network-first con fallback a cache para el resto (CDN, etc.)
+// Estrategia:
+// - App shell propio (HTML/CSS/JS/iconos) y librerías de CDN (jsmediatags,
+//   supabase-js): cache-first con fallback a red. Es lo que permite que la
+//   app abra offline.
+// - Peticiones a la API/Storage de Supabase (dominio *.supabase.co): SIEMPRE
+//   red primero, sin servir nunca una respuesta cacheada. Cachear esto
+//   rompería la sincronización, sirviendo para siempre la primera respuesta
+//   (p. ej. la primera vez que se pidió la lista de canciones) aunque luego
+//   se añadan canciones nuevas desde otro dispositivo.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -47,6 +55,13 @@ self.addEventListener('fetch', (event) => {
 
   // No interceptar blobs locales de audio (se sirven desde memoria/IndexedDB, no via red)
   if (url.protocol === 'blob:') return;
+
+  const isSupabase = url.hostname.endsWith('.supabase.co');
+
+  if (isSupabase) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
