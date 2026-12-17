@@ -105,7 +105,7 @@ const Library = {
 
   /**
    * Importa una lista de archivos: lee tags + duración, guarda en IndexedDB
-   * y, si hay sesión activa, sube el audio y la portada a Supabase para que
+   * y, si hay sesión activa, sube el audio y la portada a tu servidor para que
    * estén disponibles en el resto de tus dispositivos. onProgress(current, total)
    * reporta avance, y onSyncProgress(current, total) el estado de subida a la nube.
    */
@@ -141,7 +141,7 @@ const Library = {
     return added;
   },
 
-  /** Sube en segundo plano las pistas recién importadas a Supabase. */
+  /** Sube en segundo plano las pistas recién importadas a tu servidor. */
   async _syncTracksToCloud(tracks, onSyncProgress) {
     for (let i = 0; i < tracks.length; i++) {
       const track = tracks[i];

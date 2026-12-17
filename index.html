@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>MiMúsica — Reproductor local</title>
+<title>RandeuMusic — Reproductor local</title>
 
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
@@ -12,7 +12,7 @@
 <!-- iOS: soporte de instalación en pantalla de inicio -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MiMúsica">
+<meta name="apple-mobile-web-app-title" content="RandeuMusic">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 
@@ -24,7 +24,7 @@
 <div id="auth-screen" class="auth-screen">
   <div class="auth-card">
     <div class="brand-mark auth-brand-mark">
-      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="#06110c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <img src="icons/logo.png" alt="RandeuMusic" class="brand-mark-img">
     </div>
     <h2 id="auth-title">Inicia sesión</h2>
     <p class="auth-subtitle">Accede con el mismo correo en todos tus dispositivos para sincronizar tu biblioteca y playlists.</p>
@@ -54,9 +54,9 @@
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-mark">
-        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="#06110c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <img src="icons/logo.png" alt="RandeuMusic" class="brand-mark-img">
       </div>
-      <div class="brand-name">MiMúsica</div>
+      <div class="brand-name">RandeuMusic</div>
     </div>
 
     <nav class="nav-group" id="main-nav">
@@ -191,8 +191,8 @@
         <p>Ve a tu biblioteca y añade canciones desde el menú de cada pista.</p>
       </div>
       <div id="pl-detail-table" style="display:none;">
-        <div class="table-head">
-          <span>#</span><span>Título</span><span>Álbum</span><span style="text-align:right;">Duración</span>
+        <div class="table-head table-head-in-playlist">
+          <span>#</span><span>Título</span><span>Álbum</span><span style="text-align:right;">Duración</span><span></span>
         </div>
         <div id="pl-detail-rows"></div>
       </div>
@@ -220,7 +220,7 @@
 
       <div class="settings-section">
         <h4>Instalación</h4>
-        <p>Instala MiMúsica en tu pantalla de inicio para usarla offline y controlarla desde la pantalla de bloqueo.</p>
+        <p>Instala RandeuMusic en tu pantalla de inicio para usarla offline y controlarla desde la pantalla de bloqueo.</p>
         <button class="btn btn-accent" id="btn-install-app">Instalar aplicación</button>
         <p id="install-hint-ios" style="display:none; margin-top:12px; font-size:12.5px;">
           En iPhone/iPad: toca el botón <strong>Compartir</strong> en Safari y elige <strong>"Añadir a pantalla de inicio"</strong>.
@@ -324,9 +324,8 @@
 <!-- jsmediatags: lectura de etiquetas ID3 (título, artista, portada embebida) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
 
-<!-- Supabase (Auth + Postgres + Storage) para sincronizar biblioteca y playlists entre dispositivos -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase-init.js"></script>
+<!-- API propia (Node.js + MySQL en tu servidor) para sincronizar biblioteca y playlists entre dispositivos -->
+<script src="js/api-config.js"></script>
 <script src="js/cloud-sync.js"></script>
 
 <script src="js/db.js"></script>

@@ -1,0 +1,15 @@
+[Unit]
+Description=RandeuMusic API (Node.js + PostgreSQL)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=andreu
+WorkingDirectory=/opt/randeumusic-api
+EnvironmentFile=/opt/randeumusic-api/.env
+ExecStart=/usr/bin/node /opt/randeumusic-api/server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

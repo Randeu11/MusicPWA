@@ -1,4 +1,4 @@
-# MiMúsica — PWA de música local
+# RandeuMusic — PWA de música local
 
 Reproductor de música local (MP3, WAV, FLAC) con tema oscuro estilo Spotify,
 biblioteca con lectura de metadatos ID3, playlists personalizadas y controles
@@ -15,15 +15,25 @@ music-pwa/
 ├── css/
 │   └── style.css         # Tema oscuro, layout responsive (Grid/Flexbox)
 ├── js/
-│   ├── supabase-init.js      # Configuración e inicialización de Supabase
-│   ├── cloud-sync.js          # Auth + sincronización con Postgres/Storage
+│   ├── api-config.js         # URL base de tu API propia
+│   ├── cloud-sync.js          # Auth + sincronización con tu backend
 │   ├── db.js                    # IndexedDB: persistencia local de pistas y playlists
 │   ├── library.js                # Importación de archivos + lectura de tags ID3
 │   ├── player.js                   # Motor de audio + Media Session API
-│   ├── playlists.js                 # CRUD de playlists (local + nube)
+│   ├── playlists.js                 # CRUD de playlists (local + servidor)
 │   └── app.js                         # Glue: render de UI, auth y eventos
-├── supabase-setup.sql     # Script SQL: tablas, RLS y políticas de Storage
-└── icons/                # Iconos de instalación (192, 512, maskable, apple-touch)
+├── icons/                # Iconos de instalación (192, 512, maskable, apple-touch, logo)
+└── server/               # Backend propio (Node.js + Express + MySQL)
+    ├── server.js            # Punto de entrada del API
+    ├── db.js                 # Conexión a MySQL (mysql2)
+    ├── schema.sql             # Tablas: users, tracks, playlists
+    ├── .env.example            # Plantilla de configuración (copiar a .env)
+    ├── randeumusic-api.service  # Unidad systemd para mantenerlo siempre activo
+    ├── middleware/auth.js        # Verificación de JWT
+    └── routes/
+        ├── auth.js                # Registro / login
+        ├── tracks.js                # Subida, listado y borrado de canciones
+        └── playlists.js              # CRUD de playlists
 ```
 
 ## Cómo probarlo
@@ -82,65 +92,132 @@ centro de control.
      notificaciones controlen la reproducción, incluso con la pantalla apagada
      al estar instalada como PWA en iOS.
 
-## Sincronización en la nube (Supabase)
+## Sincronización en tu propio servidor (Node.js + MySQL)
 
-La app usa Supabase Authentication (correo/contraseña), una base de datos
-Postgres (metadatos de canciones y playlists) y Supabase Storage (los
-archivos de audio y portadas) para que tu biblioteca esté disponible en
-todos tus dispositivos con la misma cuenta. No requiere tarjeta de crédito
-en el plan gratuito. Los archivos nuevos son:
+La app usa un backend propio, alojado en tu servidor, con autenticación
+(correo/contraseña + JWT), MySQL para los metadatos (canciones y playlists)
+y el disco del propio servidor para los archivos de audio/portadas. No
+depende de ningún servicio externo (ni Firebase, ni Supabase): todo vive en
+tu máquina.
 
+### 1. Instala MySQL (o MariaDB) en el servidor
+
+```bash
+sudo apt update
+sudo apt install mysql-server -y
+sudo mysql_secure_installation
 ```
-js/supabase-init.js   # Configuración e inicialización del proyecto de Supabase
-js/cloud-sync.js        # Auth, subida/descarga de pistas y playlists
-supabase-setup.sql       # Script SQL: tablas, seguridad a nivel de fila y políticas de Storage
+
+Crea la base de datos y un usuario dedicado:
+
+```bash
+sudo mysql -u root -p
+```
+```sql
+CREATE DATABASE randeumusic CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'randeumusic'@'localhost' IDENTIFIED BY 'ELIGE_UNA_CONTRASENA_SEGURA';
+GRANT ALL PRIVILEGES ON randeumusic.* TO 'randeumusic'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
 ```
 
-### Configuración obligatoria
+Carga las tablas:
 
-1. Crea un proyecto gratuito en [supabase.com](https://supabase.com) (sin tarjeta).
-2. En **Project Settings → API**, copia el **Project URL** y la clave
-   **anon public**, y pégalos en `js/supabase-init.js`:
-   ```js
-   const SUPABASE_URL = 'https://tuproyecto.supabase.co';
-   const SUPABASE_ANON_KEY = 'eyJ...'; // la clave "anon public"
-   ```
-3. En **Storage**, crea dos buckets **públicos**: `music-audio` y `music-covers`.
-4. En **SQL Editor**, pega y ejecuta el contenido completo de
-   `supabase-setup.sql`. Esto crea las tablas `tracks` y `playlists` con Row
-   Level Security activada (solo el propietario autenticado puede leer o
-   escribir sus propios datos) y las políticas de Storage correspondientes.
+```bash
+mysql -u randeumusic -p randeumusic < server/schema.sql
+```
 
-Sin este script, la sincronización fallará con errores de permisos.
+### 2. Instala Node.js (si no lo tienes) y las dependencias del backend
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install nodejs -y
+node -v   # comprueba que sea v20 o superior
+```
+
+Copia la carpeta `server/` a tu servidor (por ejemplo a `/opt/randeumusic-api`)
+e instala las dependencias:
+
+```bash
+sudo mkdir -p /opt/randeumusic-api
+sudo chown -R $USER:$USER /opt/randeumusic-api
+# copia el contenido de server/ ahí (scp, rsync, git...)
+cd /opt/randeumusic-api
+npm install
+```
+
+### 3. Configura las variables de entorno
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Rellena al menos: `DB_PASSWORD` (la que elegiste en MySQL), `JWT_SECRET`
+(genera uno con `openssl rand -base64 48`), `UPLOADS_DIR` (carpeta donde se
+guardarán los MP3/portadas subidos, ej. `/var/www/randeumusic-uploads`) y
+`CORS_ORIGIN` (tu URL de Tailscale, ej.
+`https://pirateserver.tu-tailnet.ts.net`).
+
+### 4. Arranca el backend como servicio permanente
+
+```bash
+sudo cp randeumusic-api.service /etc/systemd/system/
+sudo nano /etc/systemd/system/randeumusic-api.service   # ajusta 'User' y las rutas si son distintas
+sudo systemctl daemon-reload
+sudo systemctl enable --now randeumusic-api
+sudo systemctl status randeumusic-api   # debe decir "active (running)"
+```
+
+### 5. Haz que nginx redirija /api y /uploads hacia el backend
+
+Añade esto dentro del bloque `server { listen 443 ssl; ... }` de tu
+configuración de nginx (la misma que sirve los archivos estáticos de la app):
+
+```nginx
+location /api/ {
+    proxy_pass http://127.0.0.1:4000/api/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    client_max_body_size 100M;   # permite subir archivos de audio grandes
+}
+
+location /uploads/ {
+    proxy_pass http://127.0.0.1:4000/uploads/;
+}
+```
+
+Recarga nginx:
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
 
 ### Cómo funciona la sincronización
 
 - Al importar una canción, se guarda primero en tu dispositivo (IndexedDB) y,
-  si tienes sesión iniciada, se sube en segundo plano a Supabase Storage
-  (audio + portada) y su metadata a la tabla `tracks`.
+  si tienes sesión iniciada, se sube en segundo plano a tu servidor (audio +
+  portada al disco, metadatos a MySQL).
 - Al iniciar sesión en otro dispositivo, la app trae la lista de canciones y
-  playlists de Supabase. Las canciones que no se han importado desde ese
-  dispositivo se reproducen en **streaming** directo desde su URL pública de
-  Storage (no ocupan espacio local hasta que las reproduces).
+  playlists desde tu API. Las canciones que no se han importado desde ese
+  dispositivo se reproducen en **streaming** directo desde tu servidor (no
+  ocupan espacio local hasta que las reproduces).
 - Las playlists se sincronizan por completo en cada cambio (crear, renombrar,
-  eliminar, añadir/quitar canciones), guardadas en la tabla `playlists`.
-- Si no inicias sesión, la app funciona exactamente igual que antes: 100%
-  local y privada en ese dispositivo, sin ningún dato saliendo a internet.
+  eliminar, añadir/quitar canciones).
+- Si no inicias sesión, la app funciona exactamente igual: 100% local y
+  privada en ese dispositivo, sin que nada salga de tu navegador.
+- El botón de refrescar (icono 🔄 junto al buscador) fuerza una
+  sincronización manual sin tener que cerrar sesión.
 
-### Nota sobre privacidad de los archivos
+### Seguridad
 
-Los buckets de Storage son **públicos**: cualquiera con la URL exacta de un
-archivo (que incluye un identificador aleatorio) podría acceder a él, aunque
-nadie pueda listar ni encontrar esa URL sin conocerla. Es el mismo modelo que
-usan la mayoría de apps personales sencillas. Si en el futuro quieres que los
-archivos sean completamente privados, se puede cambiar a buckets privados
-con URLs firmadas y temporales — es un cambio adicional sobre esta base.
-
-### Costes
-
-El plan gratuito de Supabase incluye 500 MB de base de datos y 1 GB de
-almacenamiento de archivos, más que suficiente para una biblioteca personal
-de tamaño moderado, sin necesidad de añadir ningún método de pago.
+Los archivos de audio se sirven bajo `/uploads/<tu-id-de-usuario>/...`. La
+ruta no es adivinable al azar, pero tampoco requiere sesión para descargarse
+si alguien consigue la URL exacta (igual que ocurría antes con los buckets
+públicos de Supabase). Todo esto ya viaja cifrado por HTTPS gracias a
+Tailscale, y solo es accesible desde dispositivos conectados a tu red
+privada — no es una API abierta a todo internet.
 
 ## Notas técnicas y limitaciones conocidas
 
