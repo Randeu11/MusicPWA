@@ -2,7 +2,7 @@
  * playlists.js
  * Crear, renombrar, eliminar playlists y gestionar sus canciones.
  * Cada playlist guarda solo los IDs de las pistas (referencia a Library.tracks).
- * Si hay sesión activa, cada cambio se sincroniza con tu servidor
+ * Si hay sesión activa en Supabase, cada cambio se sincroniza en la nube
  * para que la misma playlist aparezca en todos tus dispositivos.
  */
 

@@ -35,15 +35,6 @@ const Player = {
     this.audio.addEventListener('ended', () => this.next(true));
     this.audio.addEventListener('loadedmetadata', () => this._updatePositionState());
 
-    // Al volver a primer plano (p.ej. reabrir la PWA en iOS tras un tiempo en
-    // segundo plano), sincroniza la UI con el estado real del audio, en vez
-    // de dejar el botón de play/pausa "mintiendo" sobre lo que está pasando.
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        this._emit(this.audio.paused ? 'pause' : 'play');
-      }
-    });
-
     this._setupMediaSession();
   },
 
@@ -102,13 +93,13 @@ const Player = {
       this.audio.src = this._currentUrl;
     } else if (track.remoteAudioURL) {
       // Pista sincronizada desde otro dispositivo: se transmite directamente
-      // desde tu servidor (soporta seek/streaming por HTTP range).
+      // desde Supabase Storage (soporta seek/streaming por HTTP range).
       this.audio.src = track.remoteAudioURL;
     } else {
       return;
     }
     if (autoplay) {
-      this._attemptPlay();
+      this.audio.play().catch(() => {});
     }
     this._emit('trackchange', track);
     this._updateMediaSessionMetadata(track);
@@ -122,43 +113,8 @@ const Player = {
   },
 
   play() {
-    this._attemptPlay();
+    this.audio.play().catch(() => {});
   },
-
-  /**
-   * Intenta reproducir, y si falla (por ejemplo porque el elemento <audio>
-   * quedó en un estado inválido tras un largo tiempo en segundo plano en
-   * iOS), recarga la fuente actual una vez y reintenta antes de rendirse.
-   * Esto no puede arreglar el caso en que iOS ha congelado por completo la
-   * ejecución de JS de la pestaña (una limitación real de la plataforma),
-   * pero sí recupera los casos en que la fuente de audio se había quedado
-   * "colgada" sin llegar a ese extremo.
-   */
-  _attemptPlay(isRetry = false) {
-    const playPromise = this.audio.play();
-    if (!playPromise || typeof playPromise.catch !== 'function') return;
-
-    playPromise.catch((err) => {
-      if (isRetry) return; // ya lo intentamos una vez, no insistir en bucle
-      const track = this.getCurrentTrack();
-      if (!track) return;
-
-      // Si el audio no tiene datos suficientes o quedó en error, recarga la
-      // fuente (blob local o URL remota) y reintenta una sola vez.
-      if (this.audio.error || this.audio.readyState === 0) {
-        if (track.blob) {
-          if (this._currentUrl) URL.revokeObjectURL(this._currentUrl);
-          this._currentUrl = URL.createObjectURL(track.blob);
-          this.audio.src = this._currentUrl;
-        } else if (track.remoteAudioURL) {
-          this.audio.src = track.remoteAudioURL;
-        }
-        this.audio.load();
-        this._attemptPlay(true);
-      }
-    });
-  },
-
   pause() {
     this.audio.pause();
   },
@@ -224,14 +180,12 @@ const Player = {
     navigator.mediaSession.setActionHandler('nexttrack', () => this.next());
 
     try {
-      // Los botones de salto de tiempo (±10/15 s) se anulan a propósito:
-      // si están registrados, iOS los muestra en la pantalla de bloqueo y en
-      // el centro de control en lugar de "canción anterior / siguiente".
-      // Con null, iOS enseña previoustrack y nexttrack.
-      navigator.mediaSession.setActionHandler('seekbackward', null);
-      navigator.mediaSession.setActionHandler('seekforward', null);
-
-      // seekto se mantiene: es la barra de progreso arrastrable.
+      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+        this.seekRelative(-(details.seekOffset || 10));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (details) => {
+        this.seekRelative(details.seekOffset || 10);
+      });
       navigator.mediaSession.setActionHandler('seekto', (details) => {
         if (details.fastSeek && 'fastSeek' in this.audio) {
           this.audio.fastSeek(details.seekTime);

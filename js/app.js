@@ -50,17 +50,12 @@ function filteredTracks() {
   );
 }
 
-function trackRowHTML(track, index, playlistId) {
+function trackRowHTML(track, index) {
   const cover = track.cover || DEFAULT_COVER;
   const isPlaying = Player.getCurrentTrack() && Player.getCurrentTrack().id === track.id;
   const cloudBadge = track.synced ? '<span class="cloud-badge" title="Sincronizada en la nube"></span>' : '';
-  const removeBtn = playlistId
-    ? `<button class="track-remove-btn" data-remove="${track.id}" title="Quitar de esta playlist">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>`
-    : '';
   return `
-    <div class="track-row ${isPlaying ? 'playing' : ''} ${playlistId ? 'track-row-in-playlist' : ''}" data-id="${track.id}">
+    <div class="track-row ${isPlaying ? 'playing' : ''}" data-id="${track.id}">
       <div class="track-idx">
         <span class="track-idx-num">${index + 1}</span>
         <svg class="track-idx-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg>
@@ -74,7 +69,6 @@ function trackRowHTML(track, index, playlistId) {
       </div>
       <div class="track-album">${escapeHTML(track.album || '—')}</div>
       <div class="track-duration">${formatTime(track.duration)}</div>
-      ${removeBtn}
     </div>
   `;
 }
@@ -105,26 +99,16 @@ function renderLibrary() {
   attachTrackRowEvents('#library-rows', tracks);
 }
 
-function attachTrackRowEvents(containerSel, list, playlistId) {
+function attachTrackRowEvents(containerSel, list) {
   $$(`${containerSel} .track-row`).forEach((row) => {
-    row.addEventListener('click', (e) => {
-      if (e.target.closest('[data-remove]')) return;
+    row.addEventListener('click', () => {
       Player.playTrackById(row.dataset.id, list);
     });
     row.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       openAddToPlaylistModal(row.dataset.id);
     });
-    const removeBtn = row.querySelector('[data-remove]');
-    if (removeBtn) {
-      removeBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await Playlists.removeTrack(playlistId, row.dataset.id);
-        toast('Canción quitada de la playlist.');
-        openPlaylistDetail(playlistId);
-        renderPlaylists();
-      });
-    }
+    // Doble tap / long press friendly: botón de menú simple con click derecho o icono "+"
   });
 }
 
@@ -212,8 +196,8 @@ function openPlaylistDetail(id) {
   } else {
     empty.style.display = 'none';
     table.style.display = 'block';
-    $('#pl-detail-rows').innerHTML = tracks.map((t, i) => trackRowHTML(t, i, id)).join('');
-    attachTrackRowEvents('#pl-detail-rows', tracks, id);
+    $('#pl-detail-rows').innerHTML = tracks.map((t, i) => trackRowHTML(t, i)).join('');
+    attachTrackRowEvents('#pl-detail-rows', tracks);
   }
   renderSidebarPlaylists();
 }
@@ -230,7 +214,7 @@ function updateNowPlayingUI(track) {
   $('#np-title').textContent = track.title;
   $('#np-artist').textContent = track.artist;
   $('#np-cover').src = track.cover || DEFAULT_COVER;
-  document.title = `${track.title} · ${track.artist} — RandeuMusic`;
+  document.title = `${track.title} · ${track.artist} — MiMúsica`;
 
   // refresca la fila activa en la vista actual
   if (state.currentView === 'library') renderLibrary();
@@ -560,14 +544,17 @@ function bindAuthEvents() {
 }
 
 function translateAuthError(e) {
-  // Nuestra propia API devuelve mensajes de error ya en español (e.message),
-  // así que los mostramos directamente. Solo cubrimos aparte el caso de que
-  // no haya conexión con el servidor en absoluto (fetch falla antes de
-  // llegar a la API, sin status ni mensaje del backend).
-  if (!e || !e.status) {
-    return 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.';
-  }
-  return e.message || 'No se pudo completar la operación. Inténtalo de nuevo.';
+  const code = e && e.code;
+  const map = {
+    'auth/invalid-email': 'El correo electrónico no es válido.',
+    'auth/user-not-found': 'No existe ninguna cuenta con ese correo.',
+    'auth/wrong-password': 'Contraseña incorrecta.',
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+    'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Prueba a iniciar sesión.',
+    'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+    'auth/network-request-failed': 'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.'
+  };
+  return map[code] || 'No se pudo completar la operación. Inténtalo de nuevo.';
 }
 
 function updateAccountUI(user) {
@@ -669,7 +656,7 @@ async function initApp() {
 
   // CloudSync necesita conocer el estado de sesión ANTES de cargar la
   // biblioteca, para poder fusionar las pistas/playlists remotas ya en la
-  // primera carga (evita una condición de carrera con la validación de sesión).
+  // primera carga (evita una condición de carrera con Supabase Auth).
   if (window.CloudSync) {
     const firstResolution = new Promise((resolve) => {
       CloudSync.onAuthChange((user) => {

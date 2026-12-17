@@ -1,6 +1,6 @@
 {
-  "name": "RandeuMusic Local",
-  "short_name": "RandeuMusic",
+  "name": "MiMúsica Local",
+  "short_name": "MiMúsica",
   "description": "Reproductor de música local con biblioteca, playlists y controles en pantalla de bloqueo",
   "start_url": "./index.html",
   "scope": "./",
